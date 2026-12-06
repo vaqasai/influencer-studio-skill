@@ -8,7 +8,11 @@ sess="${1:-studio}"; gpu="${2:-T4}"
 homes=("$HOME"); for d in "$HOME"/.colab-acct*/; do [ -d "$d" ] && homes+=("${d%/}"); done
 for h in "${homes[@]}"; do
   label="$([ "$h" = "$HOME" ] && echo "colab" || echo "HOME=$h colab")"
-  if HOME="$h" colab status -s "$sess" </dev/null >/dev/null 2>&1; then echo "USE: $label   (session '$sess' already running)"; exit 0; fi
+  status="$(HOME="$h" colab status -s "$sess" </dev/null 2>&1)"
+  if [[ "$status" == *"[$sess]"* && "$status" == *"Hardware: $gpu"* ]]; then
+    echo "USE: $label"
+    exit 0
+  fi
   echo "Trying: $label new -s $sess --gpu $gpu"
   out="$(HOME="$h" colab new -s "$sess" --gpu "$gpu" </dev/null 2>&1)"; rc=$?
   echo "$out" | tail -3

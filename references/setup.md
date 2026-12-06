@@ -63,7 +63,7 @@ The agent does everything. The student only opens a link and sends back a code.
 
 ### Rules
 
-- Free tier: no `colab ssh`, no web UI served from Colab. Use `exec`, `upload`, `download` only.
+- Use `scripts/colab_studio.sh` for the Lecture 6 Gradio studio on Colab. It provides a temporary Cloudflare link. For batches, use `exec`, `upload` and `download`.
 - Always stop the runtime when done.
 - Never read or show `~/.config/colab-cli/`, `~/.local/share/python_keyring/` or the `~/.colab-acct*` folders' files. Tokens never go into chat, notes or git.
 

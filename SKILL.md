@@ -16,6 +16,8 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 | `scripts/setup_colab_cli.sh` | student's computer or server | Installs the Colab CLI only if it is missing |
 | `scripts/colab_login.sh` | student's computer or server | Colab login run by the agent: status, start (prints the Google link), finish CODE |
 | `scripts/colab_gpu.sh` | student's computer or server | Starts a Colab GPU, trying each logged-in account (normal login, then `~/.colab-acct*`) |
+| `scripts/colab_studio.sh` | student server | Starts, checks and stops the Colab prompt tester and Cloudflare tunnel |
+| `scripts/colab/studio_run.sh` + `studio_app.py` | Colab T4 | Installs WanGP and serves the Gradio prompt tester |
 | `scripts/check_setup.sh` | student's computer or server | Read-only OK / MISSING check of everything Lecture 6 needs |
 | `references/setup.md` | – | Setup steps: folder, skill, Colab CLI login, Colab rules, phone access |
 | `scripts/check_dataset.py` | student's computer | Checks pairs, size, trigger word, trait words in captions, near-duplicates, outfit and place repetition |
@@ -57,7 +59,20 @@ Follow `references/setup.md`. Short version:
 4. Run `scripts/check_setup.sh`. Fix each MISSING line, one at a time.
 5. Create the project folders that are missing (`images/hero`, `images/sheet`, `images/scenes`, `images/rejected`, `lora/`, `out/`). Do not touch existing files.
 
-Start a GPU with `bash scripts/colab_gpu.sh studio T4`. It tries every logged-in account and prints `USE: <prefix>`; use that prefix for all later commands of that session. Free tier: no `colab ssh` and no web UI on Colab. Always stop the runtime when finished.
+Start a GPU with `bash scripts/colab_gpu.sh studio T4`. It tries every logged-in account and prints `USE: <prefix>`; use that prefix for all later commands of that session. For the interactive prompt tester, follow Phase 0b below. Batch generation is covered in Phase 4. Always stop the runtime when finished.
+
+## Phase 0b: first pictures (Lecture 6, tab 2)
+
+You do every command. The student pastes one prompt, opens the studio link and tests pictures.
+
+1. Update this skill with git pull. Use the existing Colab login from Phase 0.
+2. Download the demo LoRA from https://vaqasai.in/media/loras/vqx_maya_zimage_v2.safetensors to the project's `lora/` folder. Maya's trigger is `vqx_maya woman`. Keep any existing file.
+3. From the skill folder, run `bash scripts/colab_studio.sh start`. It selects a T4 account, uploads the two Colab scripts, installs WanGP and Z-Image Turbo, loads Maya and starts Gradio with a Cloudflare tunnel. Keep watching until both STUDIO_URL and MODEL READY appear. If MODEL FAILED appears, read `bash scripts/colab_studio.sh log` and fix the reported error.
+4. Give the student the public studio link and explain the model, character strength and seed in one sentence each. The public link lasts only while this runtime and tunnel run.
+5. The student tries prompts. To keep results locally, use the selected account to download the PNGs from `/content/studio/out/` to the project's `images/` folder. Read the CLI download help for its exact arguments.
+6. When the student finishes, save the chosen pictures, then run `bash scripts/colab_studio.sh stop`.
+
+Check progress with `bash scripts/colab_studio.sh status`. Reuse the selected account for this session. A rerun must reuse the running app instead of starting a second setup.
 
 ## Phase 1: dataset (student's computer)
 

@@ -19,4 +19,4 @@ Needs Linux or macOS for the Colab CLI (Windows: use a cloud server). Local scri
 
 ## Rules
 
-Invented faces only. Safe-for-work only. Tokens and login codes never go into chat or git.
+Invented faces only. Safe-for-work only. Keep tokens out of chat and git. The agent login helper accepts the one-time Google code during sign-in.
