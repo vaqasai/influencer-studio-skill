@@ -69,7 +69,7 @@ You do every command. The student pastes one prompt, opens the studio link and t
 2. Download the demo LoRA from https://vaqasai.in/media/loras/vqx_maya_zimage_v2.safetensors to the project's `lora/` folder. Maya's trigger is `vqx_maya woman`. Keep any existing file.
 3. From the skill folder, run `bash scripts/colab_studio.sh start`. It selects a T4 account, uploads the two Colab scripts, installs WanGP and Z-Image Turbo, loads Maya and starts Gradio with a Cloudflare tunnel. Keep watching until both STUDIO_URL and MODEL READY appear. If MODEL FAILED appears, read `bash scripts/colab_studio.sh log` and fix the reported error.
 4. Give the student the public studio link and explain the model, character strength and seed in one sentence each. The public link lasts only while this runtime and tunnel run.
-5. The student tries prompts. To keep results locally, use the selected account to download the PNGs from `/content/studio/out/` to the project's `images/` folder. Read the CLI download help for its exact arguments.
+5. The student tries prompts at the default 512x512 fast preview size, then picks a larger size for final pictures. To keep results locally, use the selected account to download the PNGs from `/content/studio/out/` to the project's `images/` folder. Read the CLI download help for its exact arguments.
 6. When the student finishes, save the chosen pictures, then run `bash scripts/colab_studio.sh stop`.
 
 Check progress with `bash scripts/colab_studio.sh status`. Reuse the selected account for this session. A rerun must reuse the running app instead of starting a second setup.

@@ -31,8 +31,8 @@ def render(prompt, seed, size, weight, use_lora):
 def load():
     try:
         with lock:  # one warm-up picture downloads the model, so the student's first click is fast
-            render(f'{TRIGGER}, standing by a window, soft daylight, phone photo', 1, '1024x1024', 1.0, True)
-        state['msg'] = 'Ready. One picture takes about 40-60 seconds.'
+            render(f'{TRIGGER}, standing by a window, soft daylight, phone photo', 1, '512x512', 1.0, True)
+        state['msg'] = 'Ready. Preview size is selected for faster testing.'
         print('MODEL READY', flush=True)
     except Exception as e:
         state['session'] = None
@@ -80,7 +80,7 @@ TIPS = f"""
 6. Fair tests: keep the same seed and change one thing at a time.
 7. Strength 1.0 is the default. Face looks stiff or burned: try 0.9. Below 0.8 she starts to become someone else.
 8. Untick **Use the character** to see the model without her (the baseline).
-9. Safe for work only. 768x1344 is for Reels and Stories, 1024x1024 for the feed.
+9. Start with 512x512 Preview for quick prompt tests. Choose 768x1344 for Reels and Stories or 1024x1024 for the feed when you want a larger picture. Check fine facial detail again at the final size.
 
 **Bad:** `beautiful girl with green eyes and long brown hair, perfect face` (describes the face, no scene)
 **Good:** `{TRIGGER}, laughing while carrying a paper coffee cup across a sunny crosswalk, beige trench coat, morning light, candid phone photo`
@@ -106,8 +106,10 @@ with gr.Blocks(title='Influencer Studio') as demo:
     with gr.Row():
         with gr.Column():
             prompt = gr.Textbox(label='Prompt', lines=5, value=EXAMPLES[0])
-            size = gr.Radio([('768x1344 · Reels, Stories', '768x1344'), ('1024x1024 · Feed', '1024x1024')],
-                            value='768x1344', label='Size')
+            size = gr.Radio([('512x512 · Fast preview', '512x512'),
+                             ('768x1344 · Reels, Stories', '768x1344'),
+                             ('1024x1024 · Feed', '1024x1024')],
+                            value='512x512', label='Size')
             weight = gr.Slider(0.5, 1.2, value=1.0, step=0.05, label='Character strength')
             seed = gr.Number(value=-1, precision=0, label='Seed (-1 = random; reuse a seed to compare)')
             use_lora = gr.Checkbox(value=True, label='Use the character')
