@@ -20,6 +20,6 @@ if command -v colab >/dev/null; then
     [ -d "$h" ] || continue; h="${h%/}"
     label="$([ "$h" = "$HOME" ] && echo "colab" || echo "HOME=$h colab")"
     if HOME="$h" timeout 60 colab sessions </dev/null >/dev/null 2>&1; then ok "Colab login: $label"
-    else no "Colab login: $label" "run   $label sessions   in your own terminal and paste the code"; fi
+    else no "Colab login: $label" "log in with scripts/colab_login.sh start"; fi
   done
 fi

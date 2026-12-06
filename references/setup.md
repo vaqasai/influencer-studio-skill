@@ -42,20 +42,13 @@ git clone https://github.com/vaqasai/influencer-studio-skill .agents/skills/zima
 
 Google's official command-line tool for Colab: github.com/googlecolab/google-colab-cli (Linux and macOS). The agent uses it to start a free T4, run code on it and download pictures.
 
-- Already installed and logged in? Skip this section. Check with `colab sessions`: if it does not ask for a code, it works.
-- Not installed: `bash .agents/skills/zimage-influencer-lora/scripts/setup_colab_cli.sh` (does nothing if `colab` exists).
+The agent does everything. The student only opens a link and sends back a code.
 
-### Login (the student does this, never the agent)
-
-In their own terminal: `colab sessions`. It prints a Google link. The student opens it on any device, signs in, copies the code and pastes it after `Enter the authorization code:`. The code never goes into the chat.
-
-### Extra Google accounts (optional)
-
-Each extra account is a folder used as HOME: `~/.colab-acct2`, `~/.colab-acct3`, ...
-
-1. The agent makes the folder: `mkdir -p ~/.colab-acct2 && chmod 700 ~/.colab-acct2`. On a server without a desktop, also copy `~/.config/python_keyring/keyringrc.cfg` into `~/.colab-acct2/.config/python_keyring/` if it exists.
-2. The student logs in: `HOME=~/.colab-acct2 colab sessions` (on the Google page choose the other account).
-3. Commands for that account start with `HOME=~/.colab-acct2`, e.g. `HOME=~/.colab-acct2 colab stop -s studio`.
+1. `bash .agents/skills/zimage-influencer-lora/scripts/colab_login.sh status` shows which accounts are already logged in (account 1 = plain `colab`, account N = `HOME=~/.colab-acctN colab`). Logged in: skip to "Start a GPU".
+2. `colab` missing: `bash .agents/skills/zimage-influencer-lora/scripts/setup_colab_cli.sh` (does nothing if `colab` exists).
+3. `colab_login.sh start` prints a Google link. Give it to the student: open it on any device, sign in, allow, copy the code.
+4. The student sends the code. Run `colab_login.sh finish CODE`. It prints `Logged in: account 1.` On failure run `start` again for a new link (a code works once and expires fast).
+5. Extra account, only if asked: `colab_login.sh start 2`, then `finish CODE 2`. The student picks the other Google account on the page. Commands for it start with `HOME=~/.colab-acct2`.
 
 ### Start a GPU: `scripts/colab_gpu.sh`
 
@@ -72,7 +65,7 @@ Each extra account is a folder used as HOME: `~/.colab-acct2`, `~/.colab-acct3`,
 
 - Free tier: no `colab ssh`, no web UI served from Colab. Use `exec`, `upload`, `download` only.
 - Always stop the runtime when done.
-- Never read or show `~/.config/colab-cli/`, `~/.local/share/python_keyring/` or the `~/.colab-acct*` folders' files. Codes and tokens never go into chat or git.
+- Never read or show `~/.config/colab-cli/`, `~/.local/share/python_keyring/` or the `~/.colab-acct*` folders' files. Tokens never go into chat, notes or git.
 
 ## 4. Optional: reach the server from a phone
 

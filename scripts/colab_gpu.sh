@@ -13,7 +13,7 @@ for h in "${homes[@]}"; do
   out="$(HOME="$h" colab new -s "$sess" --gpu "$gpu" </dev/null 2>&1)"; rc=$?
   echo "$out" | tail -3
   [ $rc -eq 0 ] && { echo "USE: $label"; exit 0; }
-  grep -qiE "authoriz" <<<"$out" && echo "  (this account is not logged in: run   ${label} sessions   in your own terminal)"
+  grep -qiE "authoriz" <<<"$out" && echo "  (this account is not logged in: log in with scripts/colab_login.sh start)"
 done
 echo "No account could get a $gpu now. Wait (limits usually reset within a day) or log in another account."
 exit 4

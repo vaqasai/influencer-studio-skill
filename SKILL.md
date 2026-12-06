@@ -14,6 +14,7 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 | File | Runs on | What it does |
 |---|---|---|
 | `scripts/setup_colab_cli.sh` | student's computer or server | Installs the Colab CLI only if it is missing |
+| `scripts/colab_login.sh` | student's computer or server | Colab login run by the agent: status, start (prints the Google link), finish CODE |
 | `scripts/colab_gpu.sh` | student's computer or server | Starts a Colab GPU, trying each logged-in account (normal login, then `~/.colab-acct*`) |
 | `scripts/check_setup.sh` | student's computer or server | Read-only OK / MISSING check of everything Lecture 6 needs |
 | `references/setup.md` | – | Setup steps: folder, skill, Colab CLI login, Colab rules, phone access |
@@ -48,7 +49,11 @@ Follow `references/setup.md`. Short version:
 
 1. The student works in one folder, e.g. `~/my-influencer`, and starts `agy` there. On a server, inside `tmux`.
 2. This skill lives in `.agents/skills/zimage-influencer-lora/` (git clone of github.com/vaqasai/influencer-studio-skill). Update with `git pull`. Never edit the skill folder.
-3. Colab CLI: if `colab sessions` works without asking for a code, it is ready: change nothing. If `colab` is missing, run `scripts/setup_colab_cli.sh`, then tell the student to run `colab sessions` **in their own terminal** and paste the code from the Google link. You never run a login and never see the code. Extra accounts: `references/setup.md`.
+3. Colab CLI. You do all of it; the student only clicks a link and sends you a code:
+   - `bash scripts/colab_login.sh status`: shows which accounts are already logged in. If account 1 is logged in, skip the install and login.
+   - `colab` missing: run `scripts/setup_colab_cli.sh`.
+   - Login: `bash scripts/colab_login.sh start` prints a Google link. Give it to the student. When they send the code, run `bash scripts/colab_login.sh finish CODE`. On failure, start again (codes work once).
+   - Extra account (only if the student asks): `start 2` / `finish CODE 2` (uses `~/.colab-acct2`). Tell them to pick the other Google account on the page.
 4. Run `scripts/check_setup.sh`. Fix each MISSING line, one at a time.
 5. Create the project folders that are missing (`images/hero`, `images/sheet`, `images/scenes`, `images/rejected`, `lora/`, `out/`). Do not touch existing files.
 
