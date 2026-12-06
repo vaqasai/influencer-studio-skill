@@ -20,3 +20,5 @@ Needs Linux or macOS for the Colab CLI (Windows: use a cloud server). Local scri
 ## Rules
 
 Invented faces only. Safe-for-work only. Keep tokens out of chat and git. The agent login helper accepts the one-time Google code during sign-in.
+
+Bulk workflow: `references/batch-processing.md` covers 50-prompt plans, your own scenes, a five-picture pilot, resumable generation, progressive temporary review links and local backups. Sharing is opt-in.

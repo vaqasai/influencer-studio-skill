@@ -1,6 +1,6 @@
 # Colab cells: render batches with the LoRA (free T4)
 
-Free Colab rule: no web UI. Everything runs from these cells. Before cell 1: Runtime → Change runtime type → T4 GPU. In Colab Secrets (key icon) add `HF_TOKEN` and switch on notebook access. In the Files panel upload `colab_batch.py`, `grid.py`, `prompts.json` (and `strength.json` for the strength test) to `/content`.
+This notebook alternative runs the batch from code cells. For the agent/CLI workflow with progressive review links, use `references/batch-processing.md`. Pause the custom Gradio app first if it is using the same GPU. Before cell 1: Runtime → Change runtime type → T4 GPU. In Colab Secrets (key icon) add `HF_TOKEN` and switch on notebook access. In the Files panel upload `colab_batch.py`, `batch_review.py`, `grid.py`, `prompts.json` (and `strength.json` for the strength test) to `/content`.
 
 ## Cell 1: check the GPU
 
@@ -52,7 +52,7 @@ The first picture takes about 8 minutes (the model downloads).
 ```python
 !cd /content/WanGP && PYTHONPATH=/content/WanGP .venv/bin/python /content/colab_batch.py /content/prompts.json --loras NAME.safetensors --weights 1.0
 ```
-With a style LoRA: `--loras NAME.safetensors snapshot.safetensors --weights "1.0 0.4"`. About 40–60 s per picture. If the runtime stops, run cells 2–3 again (fast if files remain) and this cell: finished pictures are skipped.
+With a style LoRA: `--loras NAME.safetensors snapshot.safetensors --weights "1.0 0.4"`. About 40–60 s per picture. If the runtime stops, run cells 2–3 again (fast if files remain) and this cell: pictures with matching saved settings are skipped. Keep the PNG/JSON pairs and restore them if the runtime lost its files.
 
 ## Cell 6: contact sheet and download
 

@@ -25,7 +25,8 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 | `scripts/make_train_yaml.py` + `templates/train.yaml` | student's computer | Writes the ai-toolkit config with the tested settings |
 | `scripts/train_watch.py` | molab | Runs training in the foreground of a cell and backs up every checkpoint to a private Hugging Face repo |
 | `scripts/eval_checkpoints.py` | molab | One comparison sheet per checkpoint on 6 new prompts x 2 seeds |
-| `scripts/colab_batch.py` | Colab T4 | Renders a prompts.json batch through WanGP's Python API, with LoRA stacking |
+| `scripts/colab_batch.py` + `scripts/batch_review.py` | Colab T4 or server (upload-only) | Validates and resumes batches, saves per-image settings, shares review sheets and ZIPs on request |
+| `references/batch-processing.md` | – | Fifty-prompt planning, student scenes, pilots, progressive sharing and local backups |
 | `scripts/make_strength_jobs.py` | anywhere | Expands prompts into a strength test (same seeds, different weights) |
 | `scripts/grid.py` | anywhere | Labelled contact sheet of a folder |
 | `references/molab-cells.md` | – | The molab notebook cells, in order |
@@ -79,6 +80,10 @@ Check progress with `bash scripts/colab_studio.sh status`. Reuse the selected ac
 
 Follow [references/civitai-stacking.md](references/civitai-stacking.md) when the student wants to find or install an extra LoRA. It covers private Civitai key storage, exact ZImageTurbo version selection, hash verification, installing into the existing runtime and refreshing the custom app while preserving its pictures and tunnel. The app supports Maya plus two optional extra LoRAs, each with independent strength and trigger words. Start with one extra and keep 512x512 selected for comparisons.
 
+## Phase 0d: bulk pictures and review links (Lecture 6, tab 4)
+
+Follow [references/batch-processing.md](references/batch-processing.md) when the student asks for bulk images, a 50-prompt draft, their own scene list, or progressive review links. Approve the prompt plan and stack, test five at 512px, then resume the full approved batch. Sharing defaults to off; the lecture prompt selects tmpfiles.org and permits Filebin fallback. Save local copies during the run. Stop the Gradio app before loading the batch model on the same GPU.
+
 ## Phase 1: dataset (student's computer)
 
 1. Gather 20–50 approved pictures of the SAME face from `images/`. Compare each with the hero image. Make a table: file, same face y/n, framing, angle, outfit, place, light, problems. Propose drops and 5–10 new scenes to fill gaps. **Do not delete or move files without a yes.**
@@ -124,7 +129,7 @@ Then follow `references/molab-cells.md` cell by cell. Give the student one cell 
 
 ## Phase 4: batches on a free Colab T4
 
-Follow `references/colab-cells.md` for batch generation. For the interactive custom studio use Phase 0b and, for extra LoRAs, Phase 0c.
+Follow `references/batch-processing.md` for the agent/CLI batch workflow with progress links and backups. `references/colab-cells.md` is the notebook alternative. For the interactive custom studio use Phase 0b and, for extra LoRAs, Phase 0c.
 
 1. Write `prompts.json` (see `templates/prompts.example.json`): every prompt starts with `TRIGGER woman,` and follows the realism recipe from Lecture 5, tab 2: action mid-movement, a real place and time of day, outfit, phone-photo framing, the light. Do not describe her face, hair or body. Use 768x1344 for Reels and Stories, 1024x1024 for the feed. Give each line its own seed. Keep it safe for work.
 2. Make the first picture once WITHOUT the LoRA, with the same seed, as a baseline. Show the two side by side.
