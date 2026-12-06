@@ -1,6 +1,6 @@
 # Setup (Lecture 6, tab 1)
 
-Goal: one project folder, Antigravity (`agy`) started inside it, this skill installed, the Colab CLI installed and logged in. Give the student one step at a time and wait for the result.
+Goal: one project folder, Antigravity (`agy`) started inside it, this skill installed, the Colab CLI installed and at least one Google account logged in through `colabx`. Give the student one step at a time and wait for the result.
 
 ## Where to work
 
@@ -41,7 +41,7 @@ git clone https://github.com/vaqasai/influencer-studio-skill .agents/skills/zima
 
 ## 3. Colab CLI
 
-Google's official command-line tool for Colab: github.com/googlecolab/google-colab-cli (Apache 2.0, Linux and macOS). It lets the agent start a free T4 GPU, send code to it, and download the pictures. The student does not need to keep a notebook tab open.
+Google's official command-line tool for Colab: github.com/googlecolab/google-colab-cli (Apache 2.0, Linux and macOS). Install it with the script below; it also links `colabx`. It lets the agent start a free T4 GPU, send code to it, and download the pictures. The student does not need to keep a notebook tab open.
 
 Install or update (the agent may run this):
 
@@ -49,20 +49,24 @@ Install or update (the agent may run this):
 bash .agents/skills/zimage-influencer-lora/scripts/setup_colab_cli.sh
 ```
 
-On a server without a desktop, the script sets a file-based keyring. The login is then saved in `~/.local/share/python_keyring/`, readable only by the student's user. Without it, the CLI asks to log in again on every command.
+Logins are stored in a file keyring inside each account folder, readable only by the student's user. (Without a keyring, a server would ask to log in again on every command.)
 
-### Login (the student does this, never the agent)
+### Accounts and login with `colabx` (the student logs in, never the agent)
 
-Login needs a code from a browser. The agent cannot type it, and the code must not go into the chat. Tell the student to run this in their own terminal (a second tmux window is fine: `Ctrl+B` then `C`):
+`colabx` is the skill's wrapper around the Colab CLI. It keeps several Google accounts, each in its own private folder `~/.colab-accounts/NAME/` (mode 700). Logins and sessions never mix. When the active account is refused a GPU (usage limit, no capacity), `colabx gpu` marks it "resting" for 12 hours and moves to the next account by itself.
+
+Login needs a code from a browser. The agent cannot type it, and the code must not go into the chat. Tell the student to run this in their own terminal (on a server, a second tmux window: `Ctrl+B` then `C`):
 
 ```bash
-colab sessions
+colabx add main
 ```
 
 1. It prints `To authorize colab-cli, visit this URL in any browser:` and a long `accounts.google.com` link.
-2. The student opens the link on any device (laptop or phone), signs in with their Google account, and allows access.
+2. The student opens the link on any device (laptop or phone), signs in with the Google account for `main`, and allows access.
 3. Google shows a code. The student copies it, pastes it after `Enter the authorization code:` and presses Enter.
-4. `colab sessions` then prints the sessions list (empty is fine). Logged in.
+4. `colabx` prints `Account 'main' (...) is ready`.
+
+More accounts, same way, each signed in with a different Google account: `colabx add backup-1`, `colabx add backup-2`. Tip: on the Google page, use "Use another account" so the browser does not reuse the first one.
 
 Then check everything:
 
@@ -72,25 +76,32 @@ bash .agents/skills/zimage-influencer-lora/scripts/check_setup.sh
 
 Every line must say `OK`. The script never prints tokens.
 
-### Useful commands
+### Commands (always `colabx`, never plain `colab`, so the active account is used)
 
 | Command | What it does |
 |---|---|
-| `colab new -s studio --gpu T4` | Start a T4 GPU runtime named `studio` |
-| `colab exec -s studio -f file.py` | Run a local Python file on the runtime (the kernel keeps its state between calls) |
-| `colab upload -s studio LOCAL REMOTE` / `colab download -s studio REMOTE LOCAL` | Copy files |
-| `colab status` / `colab sessions` | What is running |
-| `colab usage` | Compute units used and left |
-| `colab stop -s studio` | Stop the runtime and give the GPU back. Always do this when finished |
-| `colab logout` | Sign out (to change account) |
+| `colabx list` | Accounts, `*` = active, which ones are resting |
+| `colabx gpu -s studio` | Start a T4 session named `studio`; switches account by itself if refused |
+| `colabx exec -s studio -f file.py` | Run a local Python file on the runtime (the kernel keeps its state between calls) |
+| `colabx upload -s studio LOCAL REMOTE` / `colabx download -s studio REMOTE LOCAL` | Copy files |
+| `colabx status` / `colabx sessions` | What is running on the active account |
+| `colabx stop -s studio` | Stop the runtime and give the GPU back. Always do this when finished |
+| `colabx use NAME` / `colabx next` | Change account by hand |
+| `colabx rest` | Mark the active account as resting (e.g. the runtime was cut off mid-job for usage limits) |
+| `colabx remove NAME` | Sign out and delete that account's saved login |
 
-### Colab rules (from Colab's FAQ). Never break them
+### When the GPU runs out in the middle of a job
 
-- One Google account. Colab bans "using multiple accounts to work around access or resource usage restrictions". Do not switch accounts when the free GPU runs out.
-- When the free GPU limit is reached: wait (it usually comes back within a day), or buy Colab compute units (Pay As You Go), or use molab for that job (Lecture 3, tab 6).
-- Free tier: no SSH (`colab ssh`), no web UI served from Colab, no remote desktop. Use `colab exec`, `colab upload` and `colab download` only.
-- Stop the runtime (`colab stop`) when the work is done. An idle GPU still counts against the limit.
-- Tokens and passwords never go into chat, prompts, notes or git.
+1. The runtime disconnects or `colabx exec` fails with a dead or missing session.
+2. Run `colabx rest`, then `colabx gpu -s studio`. It starts a T4 on the next ready account.
+3. Run the setup cells again on the new runtime (WanGP install, LoRA upload), then restart the batch. Finished pictures are skipped.
+4. If every account is resting, `colabx gpu` stops with exit code 4. Tell the student and wait, or use molab for that job.
+
+### Colab rules. Never break them
+
+- Free tier: no SSH (`colab ssh`), no web UI served from Colab, no remote desktop. Use `exec`, `upload` and `download` only.
+- Stop the runtime (`colabx stop`) when the work is done. An idle GPU still counts against the limit.
+- Tokens, codes and passwords never go into chat, prompts, notes or git. Never read or show the files in `~/.colab-accounts/`.
 
 ## 4. Optional: reach the server from a phone
 

@@ -19,4 +19,4 @@ Needs Linux or macOS for the Colab CLI (Windows: use a cloud server). Local scri
 
 ## Rules
 
-Invented faces only. Safe-for-work only. Tokens never go into chat or git. One Google account for Colab.
+Invented faces only. Safe-for-work only. Tokens and login codes never go into chat or git.

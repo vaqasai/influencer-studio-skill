@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# colabx: the Colab CLI with several Google accounts and automatic switching.
+#
+#   colabx add NAME          log in one more account (run in YOUR terminal: it asks for a code)
+#   colabx list              accounts, which one is active, which ones are resting
+#   colabx use NAME          make NAME the active account
+#   colabx next              switch to the next account that is not resting
+#   colabx gpu [-s S] [--gpu T4]
+#                            start a GPU runtime; if the active account is refused
+#                            (usage limit / no GPU), mark it resting and try the next one
+#   colabx rest NAME         mark NAME as resting by hand (e.g. it ran out mid-job)
+#   colabx remove NAME       sign NAME out and delete its saved login
+#   colabx <anything else>   run `colab <anything else>` as the active account
+#
+# Each account has its own folder: ~/.colab-accounts/NAME (mode 700). The Colab CLI
+# runs with HOME set to that folder, so logins and sessions never mix.
+# Logins are stored by a file keyring inside that folder. Never print or share them.
+set -uo pipefail
+
+REAL_HOME="$HOME"
+ACC="${COLABX_HOME:-$REAL_HOME/.colab-accounts}"
+REST_H="${COLABX_REST_HOURS:-12}"
+COLAB="$(command -v colab || true)"
+[ -n "$COLAB" ] || { echo "colab CLI not found. Run scripts/setup_colab_cli.sh first." >&2; exit 1; }
+mkdir -p "$ACC" && chmod 700 "$ACC"
+
+valid() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "Account name: lowercase letters, digits, dashes (e.g. main, backup-1)." >&2; exit 2; }; }
+accounts() { local d; for d in "$ACC"/*/; do [ -d "$d" ] && basename "$d"; done; }
+active() { cat "$ACC/active" 2>/dev/null || true; }
+as_acct() { # as_acct NAME cmd...
+  local n="$1"; shift
+  env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
+    HOME="$ACC/$n" PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring "$@"
+}
+resting() { # true if NAME rested less than REST_H hours ago
+  local f="$ACC/$1/rest_since"; [ -f "$f" ] || return 1
+  [ $(( $(date +%s) - $(cat "$f") )) -lt $(( REST_H * 3600 )) ]
+}
+rest() { date +%s > "$ACC/$1/rest_since"; echo "[colabx] $1 is resting for ${REST_H} h (usage limit)." >&2; }
+need_active() {
+  local a; a="$(active)"
+  [ -n "$a" ] && [ -d "$ACC/$a" ] || { echo "No active account. Run: colabx add main" >&2; exit 1; }
+  echo "$a"
+}
+pick_next() { # prints the next non-resting account after the active one, or nothing
+  local a i n x; local list=(); a="$(active)"
+  while read -r x; do [ -n "$x" ] && list+=("$x"); done < <(accounts)
+  n=${#list[@]}; [ "$n" -gt 0 ] || return 0
+  local start=0
+  for i in "${!list[@]}"; do [ "${list[$i]}" = "$a" ] && start=$(( i + 1 )); done
+  for (( i = 0; i < n; i++ )); do
+    local c="${list[$(( (start + i) % n ))]}"
+    [ "$c" = "$a" ] && [ "$n" -gt 1 ] && continue
+    resting "$c" || { echo "$c"; return 0; }
+  done
+}
+
+cmd="${1:-list}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  add)
+    n="${1:?usage: colabx add NAME}"; valid "$n"
+    mkdir -p "$ACC/$n" && chmod 700 "$ACC/$n"
+    if [ ! -t 0 ]; then
+      echo "Login needs a code typed in a terminal. Run this yourself (not the agent):  colabx add $n" >&2; exit 3
+    fi
+    echo "[colabx] Logging in account '$n'. Open the link, sign in with THIS account, paste the code."
+    as_acct "$n" "$COLAB" sessions || { echo "[colabx] Login failed." >&2; exit 1; }
+    email="$(as_acct "$n" "$COLAB" whoami 2>/dev/null | grep -Eo '[[:alnum:]._%+-]+@[[:alnum:].-]+' | head -1)"
+    [ -n "$email" ] && echo "$email" > "$ACC/$n/email"
+    [ -n "$(active)" ] || echo "$n" > "$ACC/active"
+    echo "[colabx] Account '$n' ${email:+($email) }is ready. Active: $(active)"
+    ;;
+  list)
+    a="$(active)"; found=0
+    while read -r n; do
+      [ -n "$n" ] || continue; found=1
+      st="ready"; resting "$n" && st="resting since $(date -d @"$(cat "$ACC/$n/rest_since")" '+%d %b %H:%M' 2>/dev/null || cat "$ACC/$n/rest_since")"
+      printf '%s %-12s %-32s %s\n' "$([ "$n" = "$a" ] && echo '*' || echo ' ')" "$n" "$(cat "$ACC/$n/email" 2>/dev/null || echo '?')" "$st"
+    done < <(accounts)
+    [ "$found" = 1 ] || echo "No accounts yet. Run in your own terminal: colabx add main"
+    ;;
+  use)
+    n="${1:?usage: colabx use NAME}"; valid "$n"
+    [ -d "$ACC/$n" ] || { echo "No account '$n'. See: colabx list" >&2; exit 1; }
+    echo "$n" > "$ACC/active"; echo "[colabx] Active: $n"
+    ;;
+  next)
+    c="$(pick_next)"
+    [ -n "$c" ] || { echo "[colabx] Every account is resting. Wait, or add one: colabx add NAME" >&2; exit 4; }
+    echo "$c" > "$ACC/active"; echo "[colabx] Active: $c"
+    ;;
+  rest)
+    n="${1:-$(need_active)}"; valid "$n"; [ -d "$ACC/$n" ] || exit 1; rest "$n"
+    ;;
+  remove)
+    n="${1:?usage: colabx remove NAME}"; valid "$n"; [ -d "$ACC/$n" ] || exit 1
+    as_acct "$n" "$COLAB" logout >/dev/null 2>&1 || true
+    rm -rf "${ACC:?}/$n"; [ "$(active)" = "$n" ] && rm -f "$ACC/active"
+    echo "[colabx] Removed $n."
+    ;;
+  gpu)
+    sess="studio"; gpu="T4"; extra=()
+    while [ $# -gt 0 ]; do
+      case "$1" in -s|--session) sess="$2"; shift 2;; --gpu) gpu="$2"; shift 2;; *) extra+=("$1"); shift;; esac
+    done
+    tried=0; total="$(accounts | grep -c . || true)"
+    while [ "$tried" -lt "${total:-0}" ]; do
+      a="$(need_active)"; tried=$(( tried + 1 ))
+      if resting "$a"; then
+        c="$(pick_next)"; [ -n "$c" ] || break; echo "$c" > "$ACC/active"; continue
+      fi
+      if as_acct "$a" "$COLAB" status -s "$sess" >/dev/null 2>&1; then
+        echo "[colabx] Session '$sess' already running on account $a."; exit 0
+      fi
+      echo "[colabx] Starting $gpu session '$sess' on account $a ..."
+      out="$(as_acct "$a" "$COLAB" new -s "$sess" --gpu "$gpu" ${extra[@]+"${extra[@]}"} 2>&1)"; rc=$?
+      echo "$out"
+      [ "$rc" -eq 0 ] && { echo "[colabx] GPU ready on account $a."; exit 0; }
+      if grep -qiE "Allocation refused|precondition failed|rejected accelerator|quota|usage limit|HTTP 50[234]|capacity" <<<"$out"; then
+        rest "$a"; c="$(pick_next)"
+        [ -n "$c" ] || break
+        echo "$c" > "$ACC/active"; echo "[colabx] Switching to account $c."
+      else
+        echo "[colabx] Failed for another reason (above). Not switching." >&2; exit "$rc"
+      fi
+    done
+    echo "[colabx] No account could get a $gpu now. Wait (limits usually reset within a day) or add an account." >&2
+    exit 4
+    ;;
+  -h|--help|help)
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    a="$(need_active)"
+    as_acct "$a" "$COLAB" "$cmd" "$@"
+    ;;
+esac

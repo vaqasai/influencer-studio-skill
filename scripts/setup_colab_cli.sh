@@ -2,7 +2,7 @@
 # Install or update Google's Colab CLI (github.com/googlecolab/google-colab-cli).
 # Works on Linux and macOS, with or without a screen (headless server).
 # It does NOT log in. Logging in needs a code from a browser, so the student
-# runs `colab sessions` in their own terminal after this script.
+# runs `colabx add main` in their own terminal after this script.
 set -euo pipefail
 
 case "$(uname -s)" in
@@ -33,11 +33,18 @@ if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
   chmod 700 "$HOME/.local/share/python_keyring"
 fi
 
+# colabx = colab with several accounts and automatic switching (see references/setup.md).
+here="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$HOME/.local/bin"
+chmod +x "$here/colabx"
+ln -sf "$here/colabx" "$HOME/.local/bin/colabx"
+echo "== colabx linked: $HOME/.local/bin/colabx"
+
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) echo "NOTE: add ~/.local/bin to PATH: echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc && source ~/.bashrc" ;;
 esac
 
 echo
-echo "Done. Next step, in YOUR OWN terminal (not the agent): run   colab sessions"
+echo "Done. Next step, in YOUR OWN terminal (not the agent): run   colabx add main"
 echo "It prints a Google link. Open it on any device, sign in, copy the code, paste it back."
