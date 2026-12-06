@@ -1,0 +1,54 @@
+# ai-toolkit config for a Z-Image Turbo character LoRA. Values tested on molab RTX Pro 6000 (96 GB), 43 images, Dec 2026.
+# make_train_yaml.py fills the values in curly brackets. Edit by hand only if you know why.
+job: "extension"
+config:
+  name: "{name}"
+  process:
+    - type: "diffusion_trainer"
+      training_folder: "{output}"
+      device: "cuda:0"
+      trigger_word: "{trigger}"
+      network:
+        type: "lora"
+        linear: {rank}
+        linear_alpha: {rank}
+      save:
+        dtype: "bf16"
+        save_every: {save_every}
+        max_step_saves_to_keep: 30
+      datasets:
+        - folder_path: "{dataset}"
+          caption_ext: "txt"
+          caption_dropout_rate: 0.05
+          shuffle_tokens: false
+          cache_latents_to_disk: true
+          cache_text_embeddings: false
+          resolution: [512, 768, 1024]
+      train:
+        batch_size: {batch}
+        steps: {steps}
+        gradient_accumulation: 1
+        train_unet: true
+        train_text_encoder: false
+        gradient_checkpointing: {gc}
+        noise_scheduler: "flowmatch"
+        optimizer: "adamw8bit"
+        lr: {lr}
+        dtype: "bf16"
+      model:
+        name_or_path: "Tongyi-MAI/Z-Image-Turbo"
+        arch: "zimage"
+        quantize: {quantize}
+        assistant_lora_path: "ostris/zimage_turbo_training_adapter/zimage_turbo_training_adapter_v2.safetensors"
+      sample:
+        sampler: "flowmatch"
+        sample_every: {save_every}
+        width: 1024
+        height: 1024
+        prompts:
+{prompts}
+        neg: ""
+        seed: 42
+        walk_seed: true
+        guidance_scale: 1.0
+        sample_steps: 8

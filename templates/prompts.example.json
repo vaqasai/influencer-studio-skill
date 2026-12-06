@@ -1,0 +1,5 @@
+[
+  {"id": "p01", "prompt": "TRIGGER woman, close-up selfie in a busy cafe, laughing, cream knit sweater, late-morning window light, candid phone photo", "w": 1024, "h": 1024, "seed": 42},
+  {"id": "p02", "prompt": "TRIGGER woman, full body walking on a city street at dusk, black trench coat and jeans, shop lights behind her, photo taken by a friend", "w": 768, "h": 1344, "seed": 43},
+  {"id": "p03", "prompt": "TRIGGER woman, medium shot sitting in a car driver seat, denim jacket, smiling, sunlight through the side window, candid phone photo", "w": 768, "h": 1344, "seed": 44}
+]
