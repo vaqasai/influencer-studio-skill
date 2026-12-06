@@ -83,7 +83,7 @@ Follow [references/civitai-stacking.md](references/civitai-stacking.md) when the
 
 ## Phase 0d: bulk pictures and review links (Lecture 6, tab 4)
 
-Follow [references/batch-processing.md](references/batch-processing.md) when the student asks for bulk images, a 50-prompt draft, their own scene list, or progressive review links. Approve the prompt plan and stack, test five at 512px, then resume the full approved batch. Sharing defaults to off; the lecture prompt selects tmpfiles.org and permits Filebin fallback. Save local copies during the run. Stop the Gradio app before loading the batch model on the same GPU.
+Follow [references/batch-processing.md](references/batch-processing.md) when the student asks for bulk images, a 50-prompt draft, their own scene list, or progressive review links. Approve the prompt plan and stack, test five at the chosen full size (1024x1024 square or 768x1344 tall by default), then resume the full approved batch. Sharing defaults to off; the lecture prompt selects tmpfiles.org and permits Filebin fallback. Save local copies during the run. Stop the Gradio app before loading the batch model on the same GPU.
 
 ## Phase 0e: reference images and ControlNet (Lecture 6, tab 5)
 
