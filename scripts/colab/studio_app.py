@@ -3,25 +3,42 @@ Runs ON Colab inside WanGP's venv (started by studio_run.sh). Settings come from
 STUDIO_LORA (file in /content/WanGP/loras/z_image/) and STUDIO_TRIGGER (e.g. "vqx_maya woman").
 """
 import json
-import os, random, shutil, sys, threading, time
+import os, random, sys, threading, time
 from pathlib import Path
 
 sys.argv = sys.argv[:1]  # WanGP reads command-line flags: give it none
 import gradio as gr
 from shared.api import init
+from PIL import Image
 
 LORA, TRIGGER = os.environ['STUDIO_LORA'], os.environ['STUDIO_TRIGGER']
 ROOT, OUT = Path('/content/WanGP'), Path('/content/studio/out')
 OUT.mkdir(parents=True, exist_ok=True)
 state = {'session': None, 'msg': 'Loading the model. On a new runtime the first start downloads it: about 8 minutes.'}
 lock, ready = threading.Lock(), threading.Event()
+EXTRA_LORAS = sorted(p.name for p in (ROOT / 'loras/z_image').glob('*.safetensors') if p.name != LORA)
 
 
-def render(prompt, seed, size, weight, use_lora):
+def build_stack(use_lora, weight, extra1=None, strength1=0.3, extra2=None, strength2=0.2):
+    names, weights = ([LORA], [float(weight)]) if use_lora else ([], [])
+    for name, strength in [(extra1, strength1), (extra2, strength2)]:
+        if not name or strength == 0:
+            continue
+        if name not in EXTRA_LORAS or not (ROOT / 'loras/z_image' / name).is_file():
+            raise ValueError('That extra LoRA is unavailable. Ask your agent to install it and restart the app.')
+        if name in names:
+            raise ValueError('Choose each LoRA only once.')
+        names.append(name)
+        weights.append(float(strength))
+    return names, weights
+
+
+def render(prompt, seed, size, weight, use_lora, extra1=None, strength1=0.3, extra2=None, strength2=0.2):
     s = state['session'].get_default_settings('z_image')
     s.update(model_type='z_image', prompt=prompt, seed=int(seed), resolution=size, batch_size=1, multi_prompts_gen_type='FG')
-    s['activated_loras'] = [LORA] if use_lora else []
-    s['loras_multipliers'] = f'{weight:g}' if use_lora else ''
+    names, weights = build_stack(use_lora, weight, extra1, strength1, extra2, strength2)
+    s['activated_loras'] = names
+    s['loras_multipliers'] = ' '.join(f'{w:g}' for w in weights)
     x = state['session'].submit_task(s).result()
     if not x.success or not x.generated_files:
         raise RuntimeError(str(x.errors))
@@ -41,7 +58,8 @@ def load():
     ready.set()
 
 
-def generate(prompt, size, weight, seed, use_lora):
+def generate(prompt, size, weight, seed, use_lora, extra1=None, strength1=0.3, trigger1='',
+             extra2=None, strength2=0.2, trigger2=''):
     if not ready.is_set():
         raise gr.Error('Still loading the model. Wait a minute and press Generate again.')
     if state['session'] is None:
@@ -51,21 +69,28 @@ def generate(prompt, size, weight, seed, use_lora):
         raise gr.Error('Write a prompt first.')
     if use_lora and TRIGGER.lower() not in prompt.lower():
         prompt = f'{TRIGGER}, {prompt}'
+    for name, strength, trigger in [(extra1, strength1, trigger1), (extra2, strength2, trigger2)]:
+        trigger = ' '.join((trigger or '').split())
+        if name and strength and trigger and trigger.lower() not in prompt.lower():
+            prompt += f', {trigger}'
     seed = random.randint(0, 2**31 - 1) if seed is None or seed < 0 else int(seed)
     t = time.monotonic()
     try:
         with lock:
-            f = render(prompt, seed, size, weight, use_lora)
+            f = render(prompt, seed, size, weight, use_lora, extra1, strength1, extra2, strength2)
+            names, weights = build_stack(use_lora, weight, extra1, strength1, extra2, strength2)
     except Exception as e:
         raise gr.Error(f'Generation failed: {e}')
     dst = OUT / f'{time.time_ns()}_seed{seed}.png'
-    shutil.copy(f, dst)
+    with Image.open(f) as result:
+        result.save(dst, format='PNG')
     dst.with_suffix('.json').write_text(json.dumps({
         'prompt': prompt, 'seed': seed, 'strength': weight,
         'use_lora': use_lora, 'lora': LORA, 'model': 'z_image',
         'size': size,
+        'loras': [{'file': name, 'strength': w} for name, w in zip(names, weights)],
     }, indent=2))
-    used = f'character LoRA at {weight:g}' if use_lora else 'NO character LoRA (baseline)'
+    used = ' + '.join(f'`{name}` at {w:g}' for name, w in zip(names, weights)) or 'No LoRAs (base model)'
     return str(dst), f'**Seed** {seed} · **{time.monotonic() - t:.0f} s** · {used}\n\n**Prompt used:** {prompt}'
 
 
@@ -113,6 +138,16 @@ with gr.Blocks(title='Influencer Studio') as demo:
             weight = gr.Slider(0.5, 1.2, value=1.0, step=0.05, label='Character strength')
             seed = gr.Number(value=-1, precision=0, label='Seed (-1 = random; reuse a seed to compare)')
             use_lora = gr.Checkbox(value=True, label='Use the character')
+            with gr.Accordion('Stack extra LoRAs · optional', open=False):
+                gr.Markdown('Ask your agent to install **Z-Image Turbo** LoRAs, then restart this app. '
+                            'Keep Maya at 1.0. Start with one extra at 0.3. Leave a slot empty to disable it. '
+                            'Trigger words come from the selected version’s model page.')
+                extra1 = gr.Dropdown(EXTRA_LORAS, value=None, label='Extra LoRA 1')
+                strength1 = gr.Slider(0, 1.2, value=0.3, step=0.05, label='Extra 1 strength (0 = off)')
+                trigger1 = gr.Textbox(label='Extra 1 trigger words (only if required)')
+                extra2 = gr.Dropdown(EXTRA_LORAS, value=None, label='Extra LoRA 2')
+                strength2 = gr.Slider(0, 1.2, value=0.2, step=0.05, label='Extra 2 strength (0 = off)')
+                trigger2 = gr.Textbox(label='Extra 2 trigger words (only if required)')
             go = gr.Button('Generate', variant='primary')
             gr.Examples(EXAMPLES, inputs=prompt, label='Example prompts')
         with gr.Column():
@@ -120,7 +155,8 @@ with gr.Blocks(title='Influencer Studio') as demo:
             info = gr.Markdown()
     with gr.Accordion('How to write a good prompt', open=True):
         gr.Markdown(TIPS)
-    go.click(generate, [prompt, size, weight, seed, use_lora], [image, info])
+    go.click(generate, [prompt, size, weight, seed, use_lora, extra1, strength1, trigger1,
+                       extra2, strength2, trigger2], [image, info])
 
 threading.Thread(target=load, daemon=True).start()
 demo.queue(default_concurrency_limit=1).launch(server_name='127.0.0.1', server_port=7860, show_api=False,

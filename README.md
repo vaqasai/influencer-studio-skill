@@ -1,6 +1,6 @@
 # influencer-studio-skill (VaqasAI Studio)
 
-Agent skill `zimage-influencer-lora` for VaqasAI Studio, Lectures 5 and 6. It helps your agent (Antigravity, Claude Code or any agent that reads SKILL.md) set up the Google Colab CLI, prepare your dataset, train a Z-Image Turbo LoRA of your invented influencer on molab, and render batches on a free Colab T4.
+Agent skill `zimage-influencer-lora` for VaqasAI Studio, Lectures 5 and 6. It helps your agent (Antigravity, Claude Code or any agent that reads SKILL.md) set up the Google Colab CLI, prepare your dataset, train a Z-Image Turbo LoRA of your invented influencer on molab, and render pictures on a free Colab T4. The custom Gradio studio also supports a character LoRA plus two optional extra LoRAs, with Civitai setup and private API-key guidance in `references/civitai-stacking.md`.
 
 ## Install in Antigravity
 

@@ -19,6 +19,7 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 | `scripts/colab_studio.sh` | student server | Starts, checks and stops the Colab prompt tester and Cloudflare tunnel |
 | `scripts/colab/studio_run.sh` + `studio_app.py` | Colab T4 | Installs WanGP and serves the Gradio prompt tester |
 | `scripts/check_setup.sh` | student's computer or server | Read-only OK / MISSING check of everything Lecture 6 needs |
+| `references/civitai-stacking.md` | – | Civitai key storage, compatible versions, verified downloads and extra LoRAs in the studio |
 | `references/setup.md` | – | Setup steps: folder, skill, Colab CLI login, Colab rules, phone access |
 | `scripts/check_dataset.py` | student's computer | Checks pairs, size, trigger word, trait words in captions, near-duplicates, outfit and place repetition |
 | `scripts/make_train_yaml.py` + `templates/train.yaml` | student's computer | Writes the ai-toolkit config with the tested settings |
@@ -74,6 +75,10 @@ You do every command. The student pastes one prompt, opens the studio link and t
 
 Check progress with `bash scripts/colab_studio.sh status`. Reuse the selected account for this session. A rerun must reuse the running app instead of starting a second setup.
 
+## Phase 0c: Civitai and studio stacking (Lecture 6, tab 3)
+
+Follow [references/civitai-stacking.md](references/civitai-stacking.md) when the student wants to find or install an extra LoRA. It covers private Civitai key storage, exact ZImageTurbo version selection, hash verification, installing into the existing runtime and refreshing the custom app while preserving its pictures and tunnel. The app supports Maya plus two optional extra LoRAs, each with independent strength and trigger words. Start with one extra and keep 512x512 selected for comparisons.
+
 ## Phase 1: dataset (student's computer)
 
 1. Gather 20–50 approved pictures of the SAME face from `images/`. Compare each with the hero image. Make a table: file, same face y/n, framing, angle, outfit, place, light, problems. Propose drops and 5–10 new scenes to fill gaps. **Do not delete or move files without a yes.**
@@ -119,7 +124,7 @@ Then follow `references/molab-cells.md` cell by cell. Give the student one cell 
 
 ## Phase 4: batches on a free Colab T4
 
-Follow `references/colab-cells.md`. Free Colab rule: no web UI (Google may shut the runtime down). WanGP runs from code cells only.
+Follow `references/colab-cells.md` for batch generation. For the interactive custom studio use Phase 0b and, for extra LoRAs, Phase 0c.
 
 1. Write `prompts.json` (see `templates/prompts.example.json`): every prompt starts with `TRIGGER woman,` and follows the realism recipe from Lecture 5, tab 2: action mid-movement, a real place and time of day, outfit, phone-photo framing, the light. Do not describe her face, hair or body. Use 768x1344 for Reels and Stories, 1024x1024 for the feed. Give each line its own seed. Keep it safe for work.
 2. Make the first picture once WITHOUT the LoRA, with the same seed, as a baseline. Show the two side by side.
@@ -131,7 +136,7 @@ Follow `references/colab-cells.md`. Free Colab rule: no web UI (Google may shut 
 - A style/realism LoRA (e.g. Lenovo UltraReal from Lecture 3, or a phone-snapshot realism LoRA from Civitai) must be made for **Z-Image**. Read its licence first. It goes in `loras/z_image/` too.
 - Order matters: `--loras CHARACTER STYLE --weights "1.0 0.4"`.
 - Our T4 results: 1.0/0 face OK but smooth skin · **0.8/0.65 drift: blonde hair, a different face** · 1.0/0.3 face held · **1.0/0.4 our pick, a 48-picture batch** · 1.0/0.45 still held.
-- Rules: character LoRA stays at 1.0 (0.9 minimum if the face looks burned or stiff). Style starts at 0.3 and goes up in steps of 0.1. Stop at the first value where the face, hair colour or age changes. Use one style LoRA at a time. Keep Turbo defaults: 8 steps, guidance 0/1.
+- Rules: character LoRA stays at 1.0 (0.9 minimum if the face looks burned or stiff). Style starts at 0.3 and goes up in steps of 0.1. Stop at the first value where the face, hair colour or age changes. Test each style LoRA separately first. For an optional second extra in the custom studio, follow Phase 0c. Keep Turbo defaults: 8 steps, guidance 0/1.
 - Strength test: `python scripts/make_strength_jobs.py prompts.json --char CHAR --style STYLE --take 4 --out strength.json`, render it with `colab_batch.py strength.json`, then `python scripts/grid.py /content/out --cols 4 --match w --out strength_grid.jpg`. Compare every row with the hero image and record the highest safe style weight in `lora/picks.md`.
 - Copying an exact reference pose or layout (ControlNet and similar tools) is NOT part of this skill. It comes in a later lecture tab.
 
