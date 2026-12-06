@@ -11,7 +11,7 @@ mkdir -p .agents/skills
 git clone https://github.com/vaqasai/influencer-studio-skill .agents/skills/zimage-influencer-lora
 ```
 
-Quit `agy` and start it again in the same folder. Then ask: "Use the zimage-influencer-lora skill and check my setup."
+Then ask: "Use the zimage-influencer-lora skill and check my setup."
 
 Update: `git -C .agents/skills/zimage-influencer-lora pull`
 

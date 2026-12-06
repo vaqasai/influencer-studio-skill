@@ -13,8 +13,8 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 
 | File | Runs on | What it does |
 |---|---|---|
-| `scripts/setup_colab_cli.sh` | student's computer or server | Installs or updates the Colab CLI; sets a file keyring on headless servers |
-| `scripts/colabx` | student's computer or server | Colab CLI with several Google accounts; `colabx gpu` switches account when one is refused |
+| `scripts/setup_colab_cli.sh` | student's computer or server | Installs the Colab CLI only if it is missing |
+| `scripts/colab_gpu.sh` | student's computer or server | Starts a Colab GPU, trying each logged-in account (normal login, then `~/.colab-acct*`) |
 | `scripts/check_setup.sh` | student's computer or server | Read-only OK / MISSING check of everything Lecture 6 needs |
 | `references/setup.md` | – | Setup steps: folder, skill, Colab CLI login, Colab rules, phone access |
 | `scripts/check_dataset.py` | student's computer | Checks pairs, size, trigger word, trait words in captions, near-duplicates, outfit and place repetition |
@@ -48,11 +48,11 @@ Follow `references/setup.md`. Short version:
 
 1. The student works in one folder, e.g. `~/my-influencer`, and starts `agy` there. On a server, inside `tmux`.
 2. This skill lives in `.agents/skills/zimage-influencer-lora/` (git clone of github.com/vaqasai/influencer-studio-skill). Update with `git pull`. Never edit the skill folder.
-3. Run `scripts/setup_colab_cli.sh`, then tell the student to run `colabx add main` **in their own terminal** and paste the code from the Google link. More accounts: `colabx add backup-1` and so on. You never run the login and never see the code.
+3. Colab CLI: if `colab sessions` works without asking for a code, it is ready: change nothing. If `colab` is missing, run `scripts/setup_colab_cli.sh`, then tell the student to run `colab sessions` **in their own terminal** and paste the code from the Google link. You never run a login and never see the code. Extra accounts: `references/setup.md`.
 4. Run `scripts/check_setup.sh`. Fix each MISSING line, one at a time.
 5. Create the project folders that are missing (`images/hero`, `images/sheet`, `images/scenes`, `images/rejected`, `lora/`, `out/`). Do not touch existing files.
 
-Always use `colabx`, never plain `colab`. Start the GPU with `colabx gpu -s studio`: when an account is refused it rests that account for 12 h and moves to the next. If a runtime dies mid-job: `colabx rest`, `colabx gpu -s studio`, run setup again, restart the batch (finished pictures are skipped). Exit code 4 = every account is resting: tell the student. Free tier: no `colab ssh` and no web UI on Colab. Always `colabx stop -s studio` when finished.
+Start a GPU with `bash scripts/colab_gpu.sh studio T4`. It tries every logged-in account and prints `USE: <prefix>`; use that prefix for all later commands of that session. Free tier: no `colab ssh` and no web UI on Colab. Always stop the runtime when finished.
 
 ## Phase 1: dataset (student's computer)
 
@@ -119,5 +119,5 @@ Follow `references/colab-cells.md`. Free Colab rule: no web UI (Google may shut 
 
 - Invented faces only. Never train on a real person's photos without their written permission. If a result looks like a real, famous person, discard it.
 - Safe-for-work prompts and datasets only.
-- Never print, paste or commit tokens or passwords. Hugging Face tokens live in molab Secrets / Colab Secrets. Never read or show anything in `~/.colab-accounts/`, `~/.local/share/python_keyring/` or `~/.config/colab-cli/`.
+- Never print, paste or commit tokens or passwords. Hugging Face tokens live in molab Secrets / Colab Secrets. Never read or show `~/.config/colab-cli/`, `~/.local/share/python_keyring/` or `~/.colab-acct*` files.
 - Ask before deleting or overwriting any student file.
