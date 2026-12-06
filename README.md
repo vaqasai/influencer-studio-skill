@@ -22,3 +22,5 @@ Needs Linux or macOS for the Colab CLI (Windows: use a cloud server). Local scri
 Invented faces only. Safe-for-work only. Keep tokens out of chat and git. The agent login helper accepts the one-time Google code during sign-in.
 
 Bulk workflow: `references/batch-processing.md` covers 50-prompt plans, your own scenes, a five-picture pilot, resumable generation, progressive temporary review links and local backups. Sharing is opt-in.
+
+Reference workflow: `references/reference-images.md` adds pose, depth and edge guidance through compatible Z-Image Turbo Fun ControlNet in the custom Gradio app.

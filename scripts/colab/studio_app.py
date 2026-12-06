@@ -10,12 +10,15 @@ sys.argv = sys.argv[:1]  # WanGP reads command-line flags: give it none
 import gradio as gr
 from shared.api import init
 from PIL import Image
+from studio_reference import CONTROL_MODEL, prepare_reference, apply_control_settings, install_reference_model
 
 LORA, TRIGGER = os.environ['STUDIO_LORA'], os.environ['STUDIO_TRIGGER']
 ROOT, OUT = Path('/content/WanGP'), Path('/content/studio/out')
 OUT.mkdir(parents=True, exist_ok=True)
+install_reference_model(ROOT)
 state = {'session': None, 'msg': 'Loading the model. On a new runtime the first start downloads it: about 8 minutes.'}
 lock, ready = threading.Lock(), threading.Event()
+READY_MESSAGE = 'Ready. Fast preview selected. First use of a reference mode may download its guide and ControlNet models.'
 EXTRA_LORAS = sorted(p.name for p in (ROOT / 'loras/z_image').glob('*.safetensors') if p.name != LORA)
 
 
@@ -33,10 +36,16 @@ def build_stack(use_lora, weight, extra1=None, strength1=0.3, extra2=None, stren
     return names, weights
 
 
-def render(prompt, seed, size, weight, use_lora, extra1=None, strength1=0.3, extra2=None, strength2=0.2):
-    s = state['session'].get_default_settings('z_image')
-    s.update(model_type='z_image', prompt=prompt, seed=int(seed), resolution=size, batch_size=1, multi_prompts_gen_type='FG')
+def render(prompt, seed, size, weight, use_lora, extra1=None, strength1=0.3, extra2=None, strength2=0.2,
+           reference=None, control_strength=0.5):
+    model = CONTROL_MODEL if reference else 'z_image'
+    s = state['session'].get_default_settings(model)
+    s.update(model_type=model, prompt=prompt, seed=int(seed), resolution=size, batch_size=1, multi_prompts_gen_type='FG')
     names, weights = build_stack(use_lora, weight, extra1, strength1, extra2, strength2)
+    if reference:
+        apply_control_settings(s, reference, control_strength)
+    else:
+        s.update(image_guide=None, video_prompt_type='', image_prompt_type='')
     s['activated_loras'] = names
     s['loras_multipliers'] = ' '.join(f'{w:g}' for w in weights)
     x = state['session'].submit_task(s).result()
@@ -49,7 +58,7 @@ def load():
     try:
         with lock:  # one warm-up picture downloads the model, so the student's first click is fast
             render(f'{TRIGGER}, standing by a window, soft daylight, phone photo', 1, '512x512', 1.0, True)
-        state['msg'] = 'Ready. Preview size is selected for faster testing.'
+        state['msg'] = READY_MESSAGE
         print('MODEL READY', flush=True)
     except Exception as e:
         state['session'] = None
@@ -58,8 +67,44 @@ def load():
     ready.set()
 
 
+
+def preprocess_guide(image, kind, dimensions):
+    runtime = state['session']._ensure_runtime().module
+    process = getattr(runtime, 'preprocess_video_with_mask', None)
+    if process is None:
+        raise RuntimeError('This WanGP version lacks guide preprocessing. Ask your agent to update the reference setup.')
+    width, height = dimensions
+    tensor, _ = process(None, image, None, height=height, width=width, max_frames=1,
+                        process_type=kind, fit_canvas=None, fit_crop=False, uint8_output=True)
+    if tensor is None:
+        raise RuntimeError('No guide was extracted. Try a clearer reference.')
+    pixels = tensor[:, 0].permute(1, 2, 0).cpu().numpy()
+    return Image.fromarray(pixels).convert('RGB')
+
+
+def check_ready():
+    if not ready.is_set():
+        raise gr.Error('Still loading the model. Wait a minute and try again.')
+    if state['session'] is None:
+        raise gr.Error(state['msg'])
+
+
+def preview_reference(source, mode, size, match_shape):
+    check_ready()
+    try:
+        with lock:
+            state['msg'] = f'Preparing {mode} guide. First use may download its detector.'
+            reference = prepare_reference(source, mode, size, match_shape, OUT / 'references', preprocess_guide)
+        return reference['guide'], f"Guide ready · {reference['resolution']}. Check it before generating."
+    except Exception as error:
+        raise gr.Error(f'Reference guide failed: {error}')
+    finally:
+        state['msg'] = READY_MESSAGE
+
+
 def generate(prompt, size, weight, seed, use_lora, extra1=None, strength1=0.3, trigger1='',
-             extra2=None, strength2=0.2, trigger2=''):
+             extra2=None, strength2=0.2, trigger2='', use_reference=False, reference_image=None,
+             reference_mode='pose', control_strength=0.5, match_reference_shape=True):
     if not ready.is_set():
         raise gr.Error('Still loading the model. Wait a minute and press Generate again.')
     if state['session'] is None:
@@ -75,23 +120,34 @@ def generate(prompt, size, weight, seed, use_lora, extra1=None, strength1=0.3, t
             prompt += f', {trigger}'
     seed = random.randint(0, 2**31 - 1) if seed is None or seed < 0 else int(seed)
     t = time.monotonic()
+    reference = None
     try:
         with lock:
-            f = render(prompt, seed, size, weight, use_lora, extra1, strength1, extra2, strength2)
+            if use_reference:
+                state['msg'] = f'Preparing {reference_mode} guide and ControlNet. First use may download models.'
+                reference = prepare_reference(reference_image, reference_mode, size, match_reference_shape,
+                                              OUT / 'references', preprocess_guide)
+            state['msg'] = 'Generating with reference guidance.' if reference else 'Generating picture.'
+            f = render(prompt, seed, size, weight, use_lora, extra1, strength1, extra2, strength2, reference, control_strength)
             names, weights = build_stack(use_lora, weight, extra1, strength1, extra2, strength2)
     except Exception as e:
         raise gr.Error(f'Generation failed: {e}')
+    finally:
+        state['msg'] = READY_MESSAGE
     dst = OUT / f'{time.time_ns()}_seed{seed}.png'
     with Image.open(f) as result:
         result.save(dst, format='PNG')
     dst.with_suffix('.json').write_text(json.dumps({
         'prompt': prompt, 'seed': seed, 'strength': weight,
-        'use_lora': use_lora, 'lora': LORA, 'model': 'z_image',
-        'size': size,
+        'use_lora': use_lora, 'lora': LORA, 'model': CONTROL_MODEL if reference else 'z_image',
+        'size': reference['resolution'] if reference else size,
+        'requested_size': size,
+        'reference': dict(reference, strength=control_strength) if reference else None,
         'loras': [{'file': name, 'strength': w} for name, w in zip(names, weights)],
     }, indent=2))
     used = ' + '.join(f'`{name}` at {w:g}' for name, w in zip(names, weights)) or 'No LoRAs (base model)'
-    return str(dst), f'**Seed** {seed} · **{time.monotonic() - t:.0f} s** · {used}\n\n**Prompt used:** {prompt}'
+    reference_note = f" · {reference['mode']} reference at {control_strength:g} · {reference['resolution']}" if reference else ''
+    return str(dst), f'**Seed** {seed} · **{time.monotonic() - t:.0f} s** · {used}{reference_note}\n\n**Prompt used:** {prompt}', reference['guide'] if reference else None
 
 
 TIPS = f"""
@@ -120,13 +176,14 @@ EXAMPLES = [
 # constructing the interface so every route gets the same configuration.
 session = init(root=ROOT, config_path=ROOT / 'wgp_config.json', output_dir=OUT / 'raw',
                console_output=True, console_isatty=False,
-               cli_args=['--attention', 'sdpa', '--profile', '4'])
+               cli_args=['--attention', 'sdpa', '--profile', '3.5'])
 session._ensure_runtime().module.compile = 'disabled'
 state['session'] = session
 
 with gr.Blocks(title='Influencer Studio') as demo:
     gr.Markdown(f'# Influencer Studio · prompt tester\n**Model:** Z-Image Turbo (WanGP, 8 steps) · '
-                f'**Character LoRA:** `{LORA}` · **Trigger:** `{TRIGGER}` · **GPU:** free Colab T4')
+                f'**Character LoRA:** `{LORA}` · **Trigger:** `{TRIGGER}` · **GPU:** Colab T4\n\n'
+                'Reference mode uses the eight-step Z-Image Turbo Fun ControlNet 2.1 Union model.')
     status = gr.Markdown(lambda: f'**Status:** {state["msg"]}', every=10)
     with gr.Row():
         with gr.Column():
@@ -148,15 +205,34 @@ with gr.Blocks(title='Influencer Studio') as demo:
                 extra2 = gr.Dropdown(EXTRA_LORAS, value=None, label='Extra LoRA 2')
                 strength2 = gr.Slider(0, 1.2, value=0.2, step=0.05, label='Extra 2 strength (0 = off)')
                 trigger2 = gr.Textbox(label='Extra 2 trigger words (only if required)')
+            with gr.Accordion('Reference image · pose, depth or edges', open=False):
+                use_reference = gr.Checkbox(value=False, label='Use reference image')
+                reference_image = gr.Image(label='Upload reference image', type='filepath', sources=['upload'])
+                reference_mode = gr.Radio([('Pose from a person photo', 'pose'),
+                                           ('Depth / scene layout from a photo', 'depth'),
+                                           ('Edges / outlines from a photo', 'edges'),
+                                           ('Already prepared control map · advanced', 'map')],
+                                          value='pose', label='What should the reference guide?')
+                control_strength = gr.Slider(0, 1.5, value=0.5, step=0.05, label='Reference strength')
+                match_reference_shape = gr.Checkbox(value=True, label='Match reference shape (recommended)')
+                gr.Markdown('The reference guides structure. Your character LoRA supplies identity. '
+                            'Matching shape keeps roughly the selected pixel count; actual dimensions follow the reference. '
+                            'Otherwise the whole image is fitted with padding. First use may download extra models.')
+                prepare = gr.Button('Preview reference guide')
+                reference_status = gr.Markdown()
             go = gr.Button('Generate', variant='primary')
             gr.Examples(EXAMPLES, inputs=prompt, label='Example prompts')
         with gr.Column():
             image = gr.Image(label='Result', type='filepath', format='png')
             info = gr.Markdown()
+            guide_preview = gr.Image(label='Reference guide used', type='filepath', interactive=False)
     with gr.Accordion('How to write a good prompt', open=True):
         gr.Markdown(TIPS)
     go.click(generate, [prompt, size, weight, seed, use_lora, extra1, strength1, trigger1,
-                       extra2, strength2, trigger2], [image, info])
+                       extra2, strength2, trigger2, use_reference, reference_image, reference_mode,
+                       control_strength, match_reference_shape], [image, info, guide_preview])
+    prepare.click(preview_reference, [reference_image, reference_mode, size, match_reference_shape],
+                  [guide_preview, reference_status])
 
 threading.Thread(target=load, daemon=True).start()
 demo.queue(default_concurrency_limit=1).launch(server_name='127.0.0.1', server_port=7860, show_api=False,

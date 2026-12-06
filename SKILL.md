@@ -17,7 +17,8 @@ Everything here was run for real in December 2026: 43 pictures, molab NVIDIA RTX
 | `scripts/colab_login.sh` | student's computer or server | Colab login run by the agent: status, start (prints the Google link), finish CODE |
 | `scripts/colab_gpu.sh` | student's computer or server | Starts a Colab GPU, trying each logged-in account (normal login, then `~/.colab-acct*`) |
 | `scripts/colab_studio.sh` | student server | Starts, checks and stops the Colab prompt tester and Cloudflare tunnel |
-| `scripts/colab/studio_run.sh` + `studio_app.py` | Colab T4 | Installs WanGP and serves the Gradio prompt tester |
+| `scripts/colab/studio_run.sh` + `studio_app.py` + `studio_reference.py` | Colab T4 | Installs WanGP and serves the Gradio studio with optional reference guidance |
+| `references/reference-images.md` | – | ControlNet setup, pose/depth/edge guides, shape matching and verification |
 | `scripts/check_setup.sh` | student's computer or server | Read-only OK / MISSING check of everything Lecture 6 needs |
 | `references/civitai-stacking.md` | – | Civitai key storage, compatible versions, verified downloads and extra LoRAs in the studio |
 | `references/setup.md` | – | Setup steps: folder, skill, Colab CLI login, Colab rules, phone access |
@@ -69,7 +70,7 @@ You do every command. The student pastes one prompt, opens the studio link and t
 
 1. Update this skill with git pull. Use the existing Colab login from Phase 0.
 2. Download the demo LoRA from https://vaqasai.in/media/loras/vqx_maya_zimage_v2.safetensors to the project's `lora/` folder. Maya's trigger is `vqx_maya woman`. Keep any existing file.
-3. From the skill folder, run `bash scripts/colab_studio.sh start`. It selects a T4 account, uploads the two Colab scripts, installs WanGP and Z-Image Turbo, loads Maya and starts Gradio with a Cloudflare tunnel. Keep watching until both STUDIO_URL and MODEL READY appear. If MODEL FAILED appears, read `bash scripts/colab_studio.sh log` and fix the reported error.
+3. From the skill folder, run `bash scripts/colab_studio.sh start`. It selects a T4 account, uploads the Colab setup, app and reference helper scripts, installs WanGP and Z-Image Turbo, loads Maya and starts Gradio with a Cloudflare tunnel. Keep watching until both STUDIO_URL and MODEL READY appear. If MODEL FAILED appears, read `bash scripts/colab_studio.sh log` and fix the reported error.
 4. Give the student the public studio link and explain the model, character strength and seed in one sentence each. The public link lasts only while this runtime and tunnel run.
 5. The student tries prompts at the default 512x512 fast preview size, then picks a larger size for final pictures. To keep results locally, use the selected account to download the PNGs from `/content/studio/out/` to the project's `images/` folder. Read the CLI download help for its exact arguments.
 6. When the student finishes, save the chosen pictures, then run `bash scripts/colab_studio.sh stop`.
@@ -83,6 +84,10 @@ Follow [references/civitai-stacking.md](references/civitai-stacking.md) when the
 ## Phase 0d: bulk pictures and review links (Lecture 6, tab 4)
 
 Follow [references/batch-processing.md](references/batch-processing.md) when the student asks for bulk images, a 50-prompt draft, their own scene list, or progressive review links. Approve the prompt plan and stack, test five at 512px, then resume the full approved batch. Sharing defaults to off; the lecture prompt selects tmpfiles.org and permits Filebin fallback. Save local copies during the run. Stop the Gradio app before loading the batch model on the same GPU.
+
+## Phase 0e: reference images and ControlNet (Lecture 6, tab 5)
+
+Follow [references/reference-images.md](references/reference-images.md) for reference-guided pose, layout or outlines in the custom studio. The app uses compatible Z-Image Turbo Fun ControlNet 2.1 with a visible prepared guide, independent reference strength and the existing character/style stack. Inspect the guide and test an actual generation before claiming it works. Save the source and guide alongside the result.
 
 ## Phase 1: dataset (student's computer)
 
@@ -143,7 +148,7 @@ Follow `references/batch-processing.md` for the agent/CLI batch workflow with pr
 - Our T4 results: 1.0/0 face OK but smooth skin · **0.8/0.65 drift: blonde hair, a different face** · 1.0/0.3 face held · **1.0/0.4 our pick, a 48-picture batch** · 1.0/0.45 still held.
 - Rules: character LoRA stays at 1.0 (0.9 minimum if the face looks burned or stiff). Style starts at 0.3 and goes up in steps of 0.1. Stop at the first value where the face, hair colour or age changes. Test each style LoRA separately first. For an optional second extra in the custom studio, follow Phase 0c. Keep Turbo defaults: 8 steps, guidance 0/1.
 - Strength test: `python scripts/make_strength_jobs.py prompts.json --char CHAR --style STYLE --take 4 --out strength.json`, render it with `colab_batch.py strength.json`, then `python scripts/grid.py /content/out --cols 4 --match w --out strength_grid.jpg`. Compare every row with the hero image and record the highest safe style weight in `lora/picks.md`.
-- Copying an exact reference pose or layout (ControlNet and similar tools) is NOT part of this skill. It comes in a later lecture tab.
+- Reference-guided pose/layout is covered in Phase 0e and `references/reference-images.md`. It guides structure; do not promise an exact pose or identity copy.
 
 ## Hard rules
 

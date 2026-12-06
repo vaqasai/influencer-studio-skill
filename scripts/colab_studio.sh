@@ -33,7 +33,8 @@ case "${1:-status}" in
     fi
     remote "import os; os.makedirs('/content/studio', exist_ok=True)" >/dev/null
     c upload -s "$S" "$here/colab/studio_run.sh" /content/studio/studio_run.sh </dev/null >/dev/null &&
-      c upload -s "$S" "$here/colab/studio_app.py" /content/studio/studio_app.py </dev/null >/dev/null ||
+      c upload -s "$S" "$here/colab/studio_app.py" /content/studio/studio_app.py </dev/null >/dev/null &&
+      c upload -s "$S" "$here/colab/studio_reference.py" /content/studio/studio_reference.py </dev/null >/dev/null ||
       { echo "Upload failed."; exit 1; }
     args="$(python3 -c 'import json,sys; print(json.dumps(json.dumps(sys.argv[1:])))' "$url" "$trig")"
     remote "import json, subprocess
